@@ -1,0 +1,2099 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ドトモンコレクション</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome (アイコン用) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- ドット絵風日本語フォント -->
+    <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'DotGothic16', sans-serif;
+            background-color: #f0f4f8;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        /* レトロゲーム風の枠線と影 */
+        .retro-box {
+            border: 4px solid #1a202c;
+            box-shadow: 6px 6px 0px #1a202c;
+            border-radius: 16px;
+        }
+        .retro-btn {
+            border: 3px solid #1a202c;
+            box-shadow: 0 4px 0 #1a202c;
+            transition: all 0.08s ease;
+        }
+        .retro-btn:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 0px 0 #1a202c;
+        }
+        .retro-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .tool-active {
+            background-color: #fde047 !important;
+            border-color: #1a202c !important;
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #1a202c !important;
+        }
+        /* ドット絵をぼやけさせずに拡大表示 */
+        .pixel-art {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+        #draw-canvas {
+            touch-action: none;
+            cursor: crosshair;
+        }
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #e2e8f0;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-2 sm:p-4 text-gray-900">
+
+    <!-- メインアプリコンテナ（横画面タブレット最適化） -->
+    <div id="app" class="w-full max-w-6xl bg-white retro-box overflow-hidden flex flex-col h-[94vh] max-h-[820px]">
+
+        <!-- 0. ドット絵でかく（練習モード選択画面） -->
+        <section id="practice-menu-screen" class="flex-1 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-emerald-50 via-white to-amber-50 relative overflow-y-auto">
+            <div class="mb-3 flex space-x-3 text-3xl sm:text-4xl">
+                <span>🟦</span>
+                <span>🟨</span>
+                <span>🟥</span>
+            </div>
+
+            <div class="bg-white border-4 border-gray-900 rounded-2xl px-6 py-4 sm:px-10 sm:py-5 shadow-[6px_6px_0px_#1a202c] mb-4">
+                <p class="text-xs sm:text-sm font-bold text-emerald-600 tracking-widest mb-1">トップ画面</p>
+                <h1 class="text-2xl sm:text-4xl md:text-5xl font-bold tracking-wider text-gray-900">
+                    ドット絵でかく
+                </h1>
+            </div>
+
+            <p class="text-sm sm:text-base font-bold text-gray-600 mb-6">
+                まずはマス目をぬって、ドット絵のれんしゅうをしてみよう！
+            </p>
+
+            <!-- 3つのサイズ選択ボタン -->
+            <div class="w-full max-w-3xl grid grid-cols-1 sm:grid-cols-3 gap-4 px-2 mb-8">
+                <button onclick="startPracticeDrawing(5)" class="retro-btn bg-emerald-400 hover:bg-emerald-500 text-gray-900 py-5 px-4 rounded-2xl flex flex-col items-center justify-center gap-1">
+                    <span class="text-2xl sm:text-3xl font-bold">５×５</span>
+                    <span class="text-xs font-bold bg-white/80 px-2.5 py-0.5 rounded-full">かんたん・入門</span>
+                </button>
+                <button onclick="startPracticeDrawing(16)" class="retro-btn bg-amber-300 hover:bg-amber-400 text-gray-900 py-5 px-4 rounded-2xl flex flex-col items-center justify-center gap-1">
+                    <span class="text-2xl sm:text-3xl font-bold">１６×１６</span>
+                    <span class="text-xs font-bold bg-white/80 px-2.5 py-0.5 rounded-full">ふつう・れんしゅう</span>
+                </button>
+                <button onclick="startPracticeDrawing(32)" class="retro-btn bg-sky-400 hover:bg-sky-500 text-white py-5 px-4 rounded-2xl flex flex-col items-center justify-center gap-1">
+                    <span class="text-2xl sm:text-3xl font-bold">３２×３２</span>
+                    <span class="text-xs font-bold bg-gray-900/70 text-white px-2.5 py-0.5 rounded-full">おおきい・チャレンジ</span>
+                </button>
+            </div>
+
+            <!-- スキップして「１　ドトモンコレクション」へ -->
+            <button onclick="showTop()" class="retro-btn bg-rose-500 hover:bg-rose-600 text-white text-base sm:text-xl font-bold py-3.5 px-8 rounded-2xl flex items-center justify-center gap-2">
+                <span>スキップ</span>
+                <i class="fas fa-forward"></i>
+            </button>
+        </section>
+
+        <!-- 1. トップ画面 -->
+        <section id="top-screen" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-amber-50 via-white to-sky-50 relative overflow-y-auto">
+            <!-- 左上：練習画面に戻るボタン -->
+            <button onclick="showPracticeMenu()" class="absolute top-3 left-3 retro-btn bg-white hover:bg-emerald-100 text-gray-800 text-xs sm:text-sm font-bold py-1.5 px-3 rounded-xl flex items-center gap-1.5">
+                <i class="fas fa-arrow-left text-emerald-600"></i>
+                <span>れんしゅうへ</span>
+            </button>
+
+            <div class="mb-3 flex space-x-3 text-3xl sm:text-4xl">
+                <span>👾</span>
+                <span>🎨</span>
+                <span>🐉</span>
+            </div>
+
+            <div class="bg-white border-4 border-gray-900 rounded-2xl px-6 py-4 sm:px-10 sm:py-5 shadow-[6px_6px_0px_#1a202c] mb-8">
+                <p class="text-xs sm:text-sm font-bold text-amber-600 tracking-widest mb-1">DOT MONSTER COLLECTION</p>
+                <h1 class="text-2xl sm:text-4xl md:text-5xl font-bold tracking-wider text-gray-900">
+                    ドトモンコレクション
+                </h1>
+            </div>
+
+            <div class="w-full max-w-2xl grid grid-cols-1 sm:grid-cols-3 gap-4 px-2">
+                <button onclick="startNewDrawing()" class="retro-btn bg-rose-400 hover:bg-rose-500 text-white py-5 px-4 rounded-2xl flex flex-col items-center justify-center gap-2">
+                    <i class="fas fa-paint-brush text-2xl sm:text-3xl"></i>
+                    <span class="text-xl sm:text-2xl font-bold">かく</span>
+                </button>
+                <button onclick="showCollection()" class="retro-btn bg-sky-400 hover:bg-sky-500 text-white py-5 px-4 rounded-2xl flex flex-col items-center justify-center gap-2">
+                    <i class="fas fa-book-open text-2xl sm:text-3xl"></i>
+                    <span class="text-xl sm:text-2xl font-bold">コレクション</span>
+                </button>
+                <button onclick="showCardMaker()" class="retro-btn bg-amber-300 hover:bg-amber-400 text-gray-900 py-5 px-4 rounded-2xl flex flex-col items-center justify-center gap-2">
+                    <i class="fas fa-id-card text-2xl sm:text-3xl"></i>
+                    <span class="text-xl sm:text-2xl font-bold">カードをつくる</span>
+                </button>
+            </div>
+
+            <p class="mt-8 text-xs sm:text-sm text-gray-500">32×32のドット絵でキミだけのドトモンとカードを作ろう！</p>
+        </section>
+
+        <!-- 2. 「かく」画面（左にツール＆パレット、右にキャンバス） -->
+        <section id="draw-screen" class="hidden flex-1 flex flex-col bg-gray-50 overflow-hidden">
+            <!-- 上部ヘッダー -->
+            <header id="draw-header" class="bg-amber-300 border-b-4 border-gray-900 px-3 py-2 sm:px-5 flex items-center justify-between shrink-0">
+                <button id="draw-back-btn" onclick="saveAndReturnTop()" class="retro-btn bg-white hover:bg-gray-100 text-gray-900 font-bold py-1.5 px-3 sm:px-4 rounded-xl text-sm sm:text-base flex items-center gap-2">
+                    <i class="fas fa-arrow-left"></i>
+                    <span id="draw-back-label">もどる（ほぞんしてトップへ）</span>
+                </button>
+                <div class="font-bold text-base sm:text-xl flex items-center gap-2">
+                    <span id="draw-size-badge" class="bg-gray-900 text-white text-xs px-2 py-0.5 rounded">32×32</span>
+                    <span id="draw-title-text">ドトモンをかく</span>
+                </div>
+                <button onclick="downloadJPG()" class="retro-btn bg-emerald-400 hover:bg-emerald-500 text-gray-900 font-bold py-1.5 px-3 sm:px-4 rounded-xl text-sm sm:text-base flex items-center gap-2">
+                    <i class="fas fa-download"></i>
+                    <span>JPGほぞん</span>
+                </button>
+            </header>
+
+            <!-- メイン2カラム領域 -->
+            <div class="flex-1 flex flex-col md:flex-row overflow-hidden">
+                <!-- 左側：ツール＆カラーパレット（操作パネル） -->
+                <div class="w-full md:w-1/2 lg:w-[46%] border-b-4 md:border-b-0 md:border-r-4 border-gray-900 bg-white p-3 sm:p-4 flex flex-col gap-3 overflow-y-auto">
+                    
+                    <!-- アンドゥ・リドゥ・グリッド切替 -->
+                    <div class="grid grid-cols-3 gap-2">
+                        <button id="btn-undo" onclick="undo()" disabled class="retro-btn bg-gray-100 hover:bg-gray-200 font-bold py-2 px-2 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1">
+                            <i class="fas fa-undo"></i>
+                            <span>一つ前に戻る</span>
+                        </button>
+                        <button id="btn-redo" onclick="redo()" disabled class="retro-btn bg-gray-100 hover:bg-gray-200 font-bold py-2 px-2 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1">
+                            <i class="fas fa-redo"></i>
+                            <span>一つあとに進む</span>
+                        </button>
+                        <button id="btn-grid" onclick="toggleGrid()" class="retro-btn bg-amber-100 hover:bg-amber-200 font-bold py-2 px-2 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1">
+                            <i class="fas fa-border-all"></i>
+                            <span>マス目: ON</span>
+                        </button>
+                    </div>
+
+                    <!-- 描画ツール選択（ペン・けしゴム・ぬりつぶし・スポイト） -->
+                    <div>
+                        <p class="text-xs font-bold text-gray-500 mb-1.5">どうぐをえらぶ</p>
+                        <div class="grid grid-cols-4 gap-2">
+                            <button id="tool-pen" onclick="selectTool('pen')" class="retro-btn tool-active bg-gray-100 font-bold py-2.5 px-1 rounded-xl flex flex-col items-center justify-center gap-1 text-xs sm:text-sm">
+                                <i class="fas fa-pen text-base sm:text-lg text-rose-600"></i>
+                                <span>ペン</span>
+                            </button>
+                            <button id="tool-eraser" onclick="selectTool('eraser')" class="retro-btn bg-gray-100 font-bold py-2.5 px-1 rounded-xl flex flex-col items-center justify-center gap-1 text-xs sm:text-sm">
+                                <i class="fas fa-eraser text-base sm:text-lg text-sky-600"></i>
+                                <span>けしゴム</span>
+                            </button>
+                            <button id="tool-fill" onclick="selectTool('fill')" class="retro-btn bg-gray-100 font-bold py-2.5 px-1 rounded-xl flex flex-col items-center justify-center gap-1 text-xs sm:text-sm">
+                                <i class="fas fa-fill-drip text-base sm:text-lg text-emerald-600"></i>
+                                <span>ぬりつぶし</span>
+                            </button>
+                            <button id="tool-eyedropper" onclick="selectTool('eyedropper')" class="retro-btn bg-gray-100 font-bold py-2.5 px-1 rounded-xl flex flex-col items-center justify-center gap-1 text-xs sm:text-sm">
+                                <i class="fas fa-eye-dropper text-base sm:text-lg text-purple-600"></i>
+                                <span>スポイト</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- カラーピッカー＆選択中の色 -->
+                    <div class="bg-gray-100 p-2.5 rounded-xl border-2 border-gray-300 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <label for="color-picker" class="cursor-pointer flex items-center gap-2">
+                                <input type="color" id="color-picker" value="#ef4444" onchange="pickNewColor(this.value)" oninput="previewColor(this.value)" class="w-11 h-11 rounded-lg border-2 border-gray-900 cursor-pointer bg-transparent p-0">
+                                <div>
+                                    <span class="block text-xs font-bold text-gray-600">いろをえらぶ</span>
+                                    <span id="current-color-code" class="text-xs font-mono font-bold">#EF4444</span>
+                                </div>
+                            </label>
+                        </div>
+                        <button onclick="confirmClearCanvas()" class="retro-btn bg-white hover:bg-rose-50 text-rose-600 text-xs font-bold py-2 px-3 rounded-lg flex items-center gap-1">
+                            <i class="fas fa-bomb"></i>
+                            <span>ぜんぶ消す</span>
+                        </button>
+                    </div>
+
+                    <!-- 使った色パレット（履歴） -->
+                    <div class="flex-1 flex flex-col min-h-[120px]">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-bold text-gray-600 flex items-center gap-1">
+                                <i class="fas fa-palette text-amber-500"></i>
+                                つかったいろ（タップでさいりよう）
+                            </span>
+                            <button onclick="confirmResetPalette()" class="retro-btn bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold py-1 px-2.5 rounded-lg flex items-center gap-1">
+                                <i class="fas fa-trash-alt"></i>
+                                <span>色のリセット</span>
+                            </button>
+                        </div>
+                        <div id="palette-container" class="flex-1 bg-gray-100 border-2 border-gray-300 rounded-xl p-2.5 grid grid-cols-6 sm:grid-cols-7 gap-2 content-start overflow-y-auto">
+                            <!-- パレットの色ボタンがここに動的に入る -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右側：32×32 描画キャンバスエリア -->
+                <div class="w-full md:w-1/2 lg:w-[54%] bg-slate-200 p-3 sm:p-5 flex items-center justify-center overflow-hidden">
+                    <div id="canvas-wrapper" class="relative bg-white border-4 border-gray-900 shadow-[6px_6px_0px_#1a202c] rounded-lg overflow-hidden flex items-center justify-center">
+                        <canvas id="draw-canvas"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. コレクション画面 -->
+        <section id="collection-screen" class="hidden flex-1 flex flex-col bg-sky-50 overflow-hidden">
+            <header class="bg-sky-400 border-b-4 border-gray-900 px-4 py-3 flex items-center justify-between shrink-0">
+                <button onclick="showTop()" class="retro-btn bg-white hover:bg-gray-100 text-gray-900 font-bold py-2 px-4 rounded-xl text-sm sm:text-base flex items-center gap-2">
+                    <i class="fas fa-home"></i>
+                    <span>トップへ</span>
+                </button>
+                <h2 class="font-bold text-lg sm:text-2xl text-white drop-shadow-[2px_2px_0px_#1a202c]">
+                    ドトモンコレクション
+                </h2>
+                <div class="flex items-center gap-2">
+                    <button onclick="showCardMaker()" class="retro-btn bg-amber-300 hover:bg-amber-400 text-gray-900 font-bold py-2 px-3 sm:px-4 rounded-xl text-sm sm:text-base flex items-center gap-1.5">
+                        <i class="fas fa-id-card"></i>
+                        <span>カードをつくる</span>
+                    </button>
+                    <button id="btn-delete-mode" onclick="toggleCollectionDeleteMode()" class="retro-btn bg-rose-500 hover:bg-rose-600 text-white font-bold py-2 px-3 sm:px-4 rounded-xl text-sm sm:text-base flex items-center gap-1.5">
+                        <i class="fas fa-trash"></i>
+                        <span id="delete-mode-label">せいり</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- 削除モード時の案内バー -->
+            <div id="delete-banner" class="hidden bg-rose-100 border-b-2 border-rose-400 px-4 py-2 text-center text-rose-800 font-bold text-sm">
+                すてたいドトモンをタップしてえらんでね！（もういちど「せいり」をおすともどります）
+            </div>
+
+            <!-- 一覧グリッド -->
+            <div id="collection-grid" class="flex-1 p-4 sm:p-6 grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-4 overflow-y-auto content-start">
+                <!-- 保存されたドトモンがここに並ぶ -->
+            </div>
+        </section>
+
+        <!-- 4. カードをつくる画面（選択＆作成済みカード一覧） -->
+        <section id="card-maker-screen" class="hidden flex-1 flex flex-col bg-amber-50 overflow-hidden">
+            <header class="bg-amber-400 border-b-4 border-gray-900 px-4 py-3 flex items-center justify-between shrink-0">
+                <button onclick="showCollection()" class="retro-btn bg-white hover:bg-gray-100 text-gray-900 font-bold py-2 px-4 rounded-xl text-sm sm:text-base flex items-center gap-2">
+                    <i class="fas fa-arrow-left"></i>
+                    <span>コレクションへ</span>
+                </button>
+                <h2 class="font-bold text-lg sm:text-2xl text-gray-900">
+                    カードをつくる
+                </h2>
+                <button onclick="goToCardEditor()" class="retro-btn bg-rose-500 hover:bg-rose-600 text-white font-bold py-2 px-4 rounded-xl text-sm sm:text-base flex items-center gap-2">
+                    <span>カード画面へ</span>
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+            </header>
+
+            <div class="flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col gap-6">
+                <!-- 上段：キャラクター選択＆カード色選択 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-white p-4 rounded-2xl border-4 border-gray-900 shadow-[4px_4px_0px_#1a202c]">
+                    <!-- 1. キャラクターをえらぶ -->
+                    <div>
+                        <h3 class="font-bold text-base sm:text-lg mb-2 flex items-center gap-2">
+                            <span class="bg-gray-900 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-xs">1</span>
+                            <span>ドトモンをえらぶ</span>
+                        </h3>
+                        <div id="maker-char-list" class="grid grid-cols-4 sm:grid-cols-5 gap-2 max-h-44 overflow-y-auto p-2 bg-gray-100 rounded-xl border-2 border-gray-300">
+                            <!-- コレクションのドット絵が並ぶ -->
+                        </div>
+                    </div>
+
+                    <!-- 2. カードのいろをえらぶ -->
+                    <div>
+                        <h3 class="font-bold text-base sm:text-lg mb-2 flex items-center gap-2">
+                            <span class="bg-gray-900 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-xs">2</span>
+                            <span>カードのいろをえらぶ（6しょく）</span>
+                        </h3>
+                        <div id="maker-color-list" class="grid grid-cols-3 gap-2.5 p-2 bg-gray-100 rounded-xl border-2 border-gray-300">
+                            <!-- 6色のカードボタンが並ぶ -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 下段：できあがったカードコレクション -->
+                <div class="flex-1 flex flex-col">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-bold text-lg sm:text-xl flex items-center gap-2">
+                            <i class="fas fa-layer-group text-amber-600"></i>
+                            <span>つくったカード一覧（タップでさいへんしゅう）</span>
+                        </h3>
+                        <button id="btn-card-delete-mode" onclick="toggleCardDeleteMode()" class="retro-btn bg-rose-500 hover:bg-rose-600 text-white font-bold py-1.5 px-3 rounded-xl text-xs sm:text-sm flex items-center gap-1.5">
+                            <i class="fas fa-trash"></i>
+                            <span id="card-delete-label">カードをせいり</span>
+                        </button>
+                    </div>
+                    <div id="card-delete-banner" class="hidden bg-rose-100 border-2 border-rose-400 rounded-xl px-3 py-1.5 mb-3 text-center text-rose-800 font-bold text-xs sm:text-sm">
+                        すてたいカードをタップしてね！
+                    </div>
+                    <div id="saved-cards-grid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-4">
+                        <!-- 保存されたカード一覧 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. カード編集画面（左に操作ボタン、右に大きなカード画面） -->
+        <section id="card-editor-screen" class="hidden flex-1 flex flex-col bg-slate-100 overflow-hidden">
+            <!-- ヘッダー -->
+            <header class="bg-indigo-500 border-b-4 border-gray-900 px-3 py-2 sm:px-5 flex items-center justify-between shrink-0">
+                <button onclick="saveCardAndReturnMaker()" class="retro-btn bg-white hover:bg-gray-100 text-gray-900 font-bold py-1.5 px-3 sm:px-4 rounded-xl text-sm sm:text-base flex items-center gap-2">
+                    <i class="fas fa-arrow-left"></i>
+                    <span>もどる（ほぞん）</span>
+                </button>
+                <div class="font-bold text-base sm:text-xl text-white drop-shadow-[1px_1px_0px_#1a202c]">
+                    カードへんしゅう
+                </div>
+                <button onclick="downloadCardJPG()" class="retro-btn bg-emerald-400 hover:bg-emerald-500 text-gray-900 font-bold py-1.5 px-3 sm:px-4 rounded-xl text-sm sm:text-base flex items-center gap-2">
+                    <i class="fas fa-download"></i>
+                    <span>カードを保存 (JPG)</span>
+                </button>
+            </header>
+
+            <!-- メイン2カラム（左に操作ボタン、右に大きなカード編集ステージ） -->
+            <div class="flex-1 flex flex-col md:flex-row overflow-hidden">
+                <!-- 左側：操作コントロールパネル -->
+                <div class="w-full md:w-[44%] lg:w-[40%] border-b-4 md:border-b-0 md:border-r-4 border-gray-900 bg-white p-3 sm:p-4 flex flex-col gap-3 overflow-y-auto">
+                    
+                    <!-- 文字追加＆キャラ選択ボタン -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="addCardText()" class="retro-btn bg-amber-300 hover:bg-amber-400 text-gray-900 font-bold py-2.5 px-3 rounded-xl text-sm sm:text-base flex items-center justify-center gap-1.5">
+                            <i class="fas fa-font"></i>
+                            <span>文字を追加</span>
+                        </button>
+                        <button onclick="selectCardCharacter()" class="retro-btn bg-sky-200 hover:bg-sky-300 text-gray-900 font-bold py-2.5 px-3 rounded-xl text-sm sm:text-base flex items-center justify-center gap-1.5">
+                            <i class="fas fa-dragon"></i>
+                            <span>キャラ調整</span>
+                        </button>
+                    </div>
+
+                    <!-- カードの色変更（6色） -->
+                    <div class="bg-gray-50 p-2.5 rounded-xl border-2 border-gray-300">
+                        <p class="text-xs font-bold text-gray-600 mb-1.5">カードのいろ変更</p>
+                        <div id="editor-color-swatches" class="grid grid-cols-6 gap-1.5">
+                            <!-- 6色の丸ボタン -->
+                        </div>
+                    </div>
+
+                    <!-- 選択中要素の調整インスペクター -->
+                    <div class="flex-1 bg-slate-50 border-2 border-gray-300 rounded-xl p-3 flex flex-col justify-center">
+                        <!-- 未選択時メッセージ -->
+                        <div id="inspector-none" class="text-center text-gray-500 text-xs sm:text-sm py-4">
+                            <i class="fas fa-hand-pointer text-2xl mb-2 text-indigo-400 block"></i>
+                            右のカード上の<strong>ドトモン</strong>や<strong>文字</strong>をタップすると、大きさや位置を調整できるよ！
+                        </div>
+
+                        <!-- キャラクター選択時の調整UI -->
+                        <div id="inspector-char" class="hidden flex flex-col gap-3">
+                            <div class="flex items-center justify-between border-b pb-1.5">
+                                <span class="font-bold text-sm text-indigo-700"><i class="fas fa-dragon mr-1"></i>ドトモンの調整</span>
+                                <button onclick="resetCharTransform()" class="text-xs bg-gray-200 hover:bg-gray-300 px-2 py-1 rounded font-bold">まんなかに戻す</button>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs font-bold mb-1">
+                                    <span>おおきさ</span>
+                                    <span id="char-scale-val">100%</span>
+                                </div>
+                                <input type="range" id="char-scale-slider" min="30" max="200" value="100" oninput="updateCharScale(this.value)" class="w-full accent-indigo-600">
+                            </div>
+                            <p class="text-xs text-gray-500">※カード上のドトモンを指でドラッグして好きな位置に動かせます。</p>
+                        </div>
+
+                        <!-- テキスト選択時の調整UI -->
+                        <div id="inspector-text" class="hidden flex flex-col gap-2.5">
+                            <div class="flex items-center justify-between border-b pb-1">
+                                <span class="font-bold text-sm text-sky-700"><i class="fas fa-font mr-1"></i>文字の調整</span>
+                                <button onclick="deleteSelectedText()" class="bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold px-2.5 py-1 rounded-lg flex items-center gap-1">
+                                    <i class="fas fa-times"></i>
+                                    <span>この文字を消す</span>
+                                </button>
+                            </div>
+                            <!-- 文字入力ボックス -->
+                            <div>
+                                <label class="block text-xs font-bold text-gray-600 mb-1">ないようを入力</label>
+                                <textarea id="card-text-input" rows="2" oninput="updateSelectedTextContent(this.value)" placeholder="ここに入力..." class="w-full border-2 border-gray-900 rounded-lg p-2 text-sm font-bold bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></textarea>
+                            </div>
+                            <!-- 文字サイズ調整 -->
+                            <div>
+                                <div class="flex justify-between text-xs font-bold mb-1">
+                                    <span>文字サイズ</span>
+                                    <span id="text-size-val">18px</span>
+                                </div>
+                                <input type="range" id="text-size-slider" min="10" max="42" value="18" oninput="updateSelectedTextSize(this.value)" class="w-full accent-sky-500">
+                            </div>
+                            <!-- 枠の幅調整（移動とは分離） -->
+                            <div>
+                                <div class="flex justify-between text-xs font-bold mb-1">
+                                    <span>枠のはば（折り返し幅）</span>
+                                    <span id="text-width-val">80%</span>
+                                </div>
+                                <input type="range" id="text-width-slider" min="15" max="92" value="80" oninput="updateSelectedTextWidth(this.value)" class="w-full accent-sky-500">
+                            </div>
+                            <!-- 文字色選択 -->
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold">文字のいろ</span>
+                                <div class="flex gap-1.5">
+                                    <button onclick="updateSelectedTextColor('#1a202c')" class="w-6 h-6 rounded-full bg-gray-900 border-2 border-gray-400"></button>
+                                    <button onclick="updateSelectedTextColor('#ffffff')" class="w-6 h-6 rounded-full bg-white border-2 border-gray-900"></button>
+                                    <button onclick="updateSelectedTextColor('#dc2626')" class="w-6 h-6 rounded-full bg-red-600 border-2 border-white shadow"></button>
+                                    <button onclick="updateSelectedTextColor('#2563eb')" class="w-6 h-6 rounded-full bg-blue-600 border-2 border-white shadow"></button>
+                                    <button onclick="updateSelectedTextColor('#16a34a')" class="w-6 h-6 rounded-full bg-green-600 border-2 border-white shadow"></button>
+                                    <button onclick="updateSelectedTextColor('#d97706')" class="w-6 h-6 rounded-full bg-amber-600 border-2 border-white shadow"></button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右側：大きなカード編集キャンバス領域 -->
+                <div class="w-full md:w-[56%] lg:w-[60%] bg-slate-300 flex flex-col overflow-hidden relative">
+                    <!-- 上部ズーム切り替えバー -->
+                    <div class="bg-slate-200/90 border-b border-slate-400 px-3 py-1.5 flex items-center justify-center gap-2 shrink-0 z-30">
+                        <span class="text-xs font-bold text-gray-700"><i class="fas fa-search-plus mr-1"></i>ひょうじ倍率:</span>
+                        <button onclick="setCardZoom(1.0)" id="zoom-btn-1" class="px-2.5 py-0.5 rounded text-xs font-bold bg-indigo-600 text-white">100%</button>
+                        <button onclick="setCardZoom(1.3)" id="zoom-btn-13" class="px-2.5 py-0.5 rounded text-xs font-bold bg-white text-gray-800 border border-gray-400">130%</button>
+                        <button onclick="setCardZoom(1.6)" id="zoom-btn-16" class="px-2.5 py-0.5 rounded text-xs font-bold bg-white text-gray-800 border border-gray-400">160%</button>
+                    </div>
+
+                    <!-- スクロール可能なカード表示エリア -->
+                    <div id="card-preview-scroll" class="flex-1 overflow-auto flex items-center justify-center p-4">
+                        <!-- カード本体ステージ（アスペクト比 420:600 = 7:10） -->
+                        <div id="card-stage" onclick="deselectCardElement(event)" class="relative bg-white shadow-2xl rounded-2xl overflow-hidden select-none shrink-0" style="width: 350px; height: 500px;">
+                            <!-- 背景フレーム用Canvas -->
+                            <canvas id="card-frame-canvas" width="420" height="600" class="w-full h-full block pointer-events-none"></canvas>
+                            
+                            <!-- ドトモン配置レイヤー -->
+                            <img id="card-char-img" src="" alt="ドトモン" class="pixel-art absolute cursor-move" style="left: 50%; top: 38%; width: 170px; height: 170px; transform: translate(-50%, -50%);">
+                            
+                            <!-- 文字配置レイヤー -->
+                            <div id="card-text-layer" class="absolute inset-0 pointer-events-none"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- カスタム確認・メッセージモーダル（alert/confirm代替） -->
+    <div id="custom-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+        <div class="bg-white retro-box max-w-sm w-full p-6 text-center">
+            <p id="modal-message" class="text-lg font-bold mb-6 whitespace-pre-wrap"></p>
+            <div id="modal-buttons" class="flex justify-center gap-4">
+                <button id="modal-cancel-btn" onclick="closeModal()" class="retro-btn bg-gray-200 hover:bg-gray-300 font-bold py-2 px-5 rounded-xl">
+                    やめる
+                </button>
+                <button id="modal-ok-btn" class="retro-btn bg-rose-500 hover:bg-rose-600 text-white font-bold py-2 px-5 rounded-xl">
+                    はい
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- トースト通知 -->
+    <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 bg-gray-900 text-white font-bold px-6 py-3 rounded-full shadow-lg z-50 text-sm sm:text-base transition-opacity">
+        ほぞんしました！
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. グローバル変数・定数定義
+        // ==========================================
+        const STORAGE_KEY_DOTMON = 'dotmon_collection_v1';
+        const STORAGE_KEY_CARDS = 'dotmon_cards_v1';
+        const STORAGE_KEY_PALETTE = 'dotmon_palette_v1';
+        const STORAGE_KEY_DRAFT = 'dotmon_draft_v1';
+
+        const DEFAULT_COLORS = [
+            '#ef4444', '#f97316', '#facc15', '#22c55e',
+            '#06b6d4', '#3b82f6', '#a855f7', '#ec4899',
+            '#1a202c', '#64748b', '#92400e', '#ffffff'
+        ];
+
+        const CARD_COLORS = [
+            {
+                id: 'red', name: 'あか',
+                bg: '#ff5252', outer1: '#b8860b', outer2: '#f6e05e',
+                inner1: '#b8860b', inner2: '#fef08a',
+                stripe1: '#bef264', stripe2: '#fb923c',
+                tagBg: '#fecaca', badgeGrad1: '#f43f5e', badgeGrad2: '#facc15'
+            },
+            {
+                id: 'blue', name: 'あお',
+                bg: '#38bdf8', outer1: '#0c4a6e', outer2: '#7dd3fc',
+                inner1: '#0c4a6e', inner2: '#bae6fd',
+                stripe1: '#67e8f9', stripe2: '#e879f9',
+                tagBg: '#e0f2fe', badgeGrad1: '#0284c7', badgeGrad2: '#a5b4fc'
+            },
+            {
+                id: 'green', name: 'みどり',
+                bg: '#34d399', outer1: '#064e3b', outer2: '#6ee7b7',
+                inner1: '#064e3b', inner2: '#a7f3d0',
+                stripe1: '#38bdf8', stripe2: '#facc15',
+                tagBg: '#d1fae5', badgeGrad1: '#10b981', badgeGrad2: '#bef264'
+            },
+            {
+                id: 'yellow', name: 'きいろ',
+                bg: '#fde047', outer1: '#92400e', outer2: '#fef08a',
+                inner1: '#92400e', inner2: '#fef9c3',
+                stripe1: '#facc15', stripe2: '#ec4899',
+                tagBg: '#fef9c3', badgeGrad1: '#f59e0b', badgeGrad2: '#fde047'
+            },
+            {
+                id: 'purple', name: 'むらさき',
+                bg: '#d8b4fe', outer1: '#7e22ce', outer2: '#f3e8ff',
+                inner1: '#7e22ce', inner2: '#e9d5ff',
+                stripe1: '#f472b6', stripe2: '#818cf8',
+                tagBg: '#f3e8ff', badgeGrad1: '#a855f7', badgeGrad2: '#60a5fa'
+            },
+            {
+                id: 'black', name: 'くろ',
+                bg: '#52525b', outer1: '#18181b', outer2: '#a1a1aa',
+                inner1: '#27272a', inner2: '#e4e4e7',
+                stripe1: '#e4e4e7', stripe2: '#71717a',
+                tagBg: '#d4d4d8', badgeGrad1: '#3f3f46', badgeGrad2: '#d4d4d8'
+            }
+        ];
+
+        let GRID_SIZE = 32;
+        let isPracticeMode = false;
+        let pixelData = Array.from({ length: 32 }, () => Array(32).fill(null));
+        let currentEditingId = null;
+
+        let currentTool = 'pen';
+        let currentColor = '#ef4444';
+        let usedColors = loadSavedPalette();
+        let showGridLines = true;
+        let isDrawing = false;
+
+        let undoStack = [];
+        let redoStack = [];
+        const MAX_HISTORY = 30;
+
+        let isCollectionDeleteMode = false;
+        let isCardDeleteMode = false;
+        let selectedMakerCharId = null;
+        let selectedMakerColorId = 'red';
+
+        let currentCardData = null;
+        let selectedCardElemType = null;
+        let selectedTextId = null;
+        let cardZoomLevel = 1.0;
+
+        // ==========================================
+        // 2. 初期化と画面遷移
+        // ==========================================
+        window.onload = function() {
+            restoreDraftCanvasIfExists();
+            renderPalette();
+            setupCanvasEvents();
+            setupCardStageInteractions();
+            window.addEventListener('resize', () => {
+                if (!document.getElementById('draw-screen').classList.contains('hidden')) {
+                    resizeDrawCanvas();
+                }
+                if (!document.getElementById('card-editor-screen').classList.contains('hidden')) {
+                    adjustCardStageBaseSize();
+                }
+            });
+        };
+
+        // パレットの保存・復元
+        function loadSavedPalette() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_PALETTE);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) return parsed;
+                }
+            } catch (e) {}
+            return [...DEFAULT_COLORS];
+        }
+
+        function savePaletteToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY_PALETTE, JSON.stringify(usedColors));
+            } catch (e) {}
+        }
+
+        // 描きかけキャンバスの自動保存・復元（ページ更新対策・32x32本番用）
+        function saveDraftCanvas() {
+            if (isPracticeMode || GRID_SIZE !== 32) return;
+            try {
+                const draft = {
+                    editingId: currentEditingId,
+                    pixels: pixelData
+                };
+                localStorage.setItem(STORAGE_KEY_DRAFT, JSON.stringify(draft));
+            } catch (e) {}
+        }
+
+        function clearDraftCanvas() {
+            try {
+                localStorage.removeItem(STORAGE_KEY_DRAFT);
+            } catch (e) {}
+        }
+
+        function restoreDraftCanvasIfExists() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_DRAFT);
+                if (!raw) return;
+                const draft = JSON.parse(raw);
+                if (draft && Array.isArray(draft.pixels) && draft.pixels.length === 32 && hasAnyPixel(draft.pixels)) {
+                    currentEditingId = draft.editingId || null;
+                    pixelData = draft.pixels;
+                }
+            } catch (e) {}
+        }
+
+        function hideAllScreens() {
+            document.getElementById('practice-menu-screen').classList.add('hidden');
+            document.getElementById('top-screen').classList.add('hidden');
+            document.getElementById('draw-screen').classList.add('hidden');
+            document.getElementById('collection-screen').classList.add('hidden');
+            document.getElementById('card-maker-screen').classList.add('hidden');
+            document.getElementById('card-editor-screen').classList.add('hidden');
+        }
+
+        function showPracticeMenu() {
+            hideAllScreens();
+            document.getElementById('practice-menu-screen').classList.remove('hidden');
+        }
+
+        function showTop() {
+            hideAllScreens();
+            document.getElementById('top-screen').classList.remove('hidden');
+        }
+
+        function updateDrawHeaderUI() {
+            const header = document.getElementById('draw-header');
+            const backLabel = document.getElementById('draw-back-label');
+            const sizeBadge = document.getElementById('draw-size-badge');
+            const titleText = document.getElementById('draw-title-text');
+
+            sizeBadge.textContent = `${GRID_SIZE}×${GRID_SIZE}`;
+            if (isPracticeMode) {
+                header.classList.replace('bg-amber-300', 'bg-emerald-300');
+                backLabel.textContent = 'もどる（れんしゅう選択へ）';
+                titleText.textContent = 'ドット絵れんしゅう';
+            } else {
+                header.classList.replace('bg-emerald-300', 'bg-amber-300');
+                backLabel.textContent = 'もどる（ほぞんしてトップへ）';
+                titleText.textContent = 'ドトモンをかく';
+            }
+        }
+
+        function startPracticeDrawing(size) {
+            isPracticeMode = true;
+            GRID_SIZE = size;
+            currentEditingId = null;
+            pixelData = createEmptyGrid();
+            undoStack = [];
+            redoStack = [];
+            updateHistoryButtons();
+            selectTool('pen');
+            updateDrawHeaderUI();
+
+            hideAllScreens();
+            document.getElementById('draw-screen').classList.remove('hidden');
+            resizeDrawCanvas();
+        }
+
+        function startNewDrawing() {
+            isPracticeMode = false;
+            GRID_SIZE = 32;
+            const rawDraft = localStorage.getItem(STORAGE_KEY_DRAFT);
+            if (!(rawDraft && pixelData.length === 32 && hasAnyPixel(pixelData) && currentEditingId === null)) {
+                currentEditingId = null;
+                pixelData = createEmptyGrid();
+                saveDraftCanvas();
+            }
+            undoStack = [];
+            redoStack = [];
+            updateHistoryButtons();
+            selectTool('pen');
+            updateDrawHeaderUI();
+
+            hideAllScreens();
+            document.getElementById('draw-screen').classList.remove('hidden');
+            resizeDrawCanvas();
+        }
+
+        function editExistingDotmon(item) {
+            isPracticeMode = false;
+            GRID_SIZE = 32;
+            currentEditingId = item.id;
+            pixelData = item.pixels.map(row => [...row]);
+            saveDraftCanvas();
+            undoStack = [];
+            redoStack = [];
+            updateHistoryButtons();
+            selectTool('pen');
+            updateDrawHeaderUI();
+
+            hideAllScreens();
+            document.getElementById('draw-screen').classList.remove('hidden');
+            resizeDrawCanvas();
+        }
+
+        function showCollection() {
+            isCollectionDeleteMode = false;
+            updateCollectionDeleteUI();
+            renderCollectionGrid();
+            hideAllScreens();
+            document.getElementById('collection-screen').classList.remove('hidden');
+        }
+
+        // ==========================================
+        // 3. ドット絵キャンバス描画ロジック（5×5 / 16×16 / 32×32対応）
+        // ==========================================
+        function createEmptyGrid() {
+            return Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(null));
+        }
+
+        function hasAnyPixel(grid) {
+            for (let y = 0; y < grid.length; y++) {
+                for (let x = 0; x < grid[y].length; x++) {
+                    if (grid[y][x] !== null) return true;
+                }
+            }
+            return false;
+        }
+
+        function resizeDrawCanvas() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            const parent = wrapper.parentElement;
+            if (!parent) return;
+
+            const availW = parent.clientWidth - 32;
+            const availH = parent.clientHeight - 32;
+            const size = Math.max(220, Math.floor(Math.min(availW, availH) / GRID_SIZE) * GRID_SIZE);
+
+            const canvas = document.getElementById('draw-canvas');
+            canvas.width = size;
+            canvas.height = size;
+            wrapper.style.width = size + 'px';
+            wrapper.style.height = size + 'px';
+
+            renderDrawCanvas();
+        }
+
+        function renderDrawCanvas() {
+            const canvas = document.getElementById('draw-canvas');
+            const ctx = canvas.getContext('2d');
+            const cellSize = canvas.width / GRID_SIZE;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 背景の市松模様（透明がわかるように薄いグレー）
+            for (let y = 0; y < GRID_SIZE; y++) {
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    if (pixelData[y][x]) {
+                        ctx.fillStyle = pixelData[y][x];
+                    } else {
+                        ctx.fillStyle = ((x + y) % 2 === 0) ? '#ffffff' : '#f1f5f9';
+                    }
+                    ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+                }
+            }
+
+            // グリッド線
+            if (showGridLines) {
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let i = 1; i < GRID_SIZE; i++) {
+                    const pos = Math.round(i * cellSize) + 0.5;
+                    ctx.moveTo(pos, 0);
+                    ctx.lineTo(pos, canvas.height);
+                    ctx.moveTo(0, pos);
+                    ctx.lineTo(canvas.width, pos);
+                }
+                ctx.stroke();
+            }
+        }
+
+        function setupCanvasEvents() {
+            const canvas = document.getElementById('draw-canvas');
+
+            const getCellFromEvent = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                const x = Math.floor(((clientX - rect.left) / rect.width) * GRID_SIZE);
+                const y = Math.floor(((clientY - rect.top) / rect.height) * GRID_SIZE);
+                if (x < 0 || x >= GRID_SIZE || y < 0 || y >= GRID_SIZE) return null;
+                return { x, y };
+            };
+
+            const handleStart = (e) => {
+                e.preventDefault();
+                const cell = getCellFromEvent(e);
+                if (!cell) return;
+
+                if (currentTool === 'eyedropper') {
+                    const picked = pixelData[cell.y][cell.x];
+                    if (picked) {
+                        selectColor(picked);
+                        addColorToPalette(picked);
+                        selectTool('pen');
+                        showToast('いろをすいとりました！');
+                    } else {
+                        showToast('ここには色がぬられていません');
+                    }
+                    return;
+                }
+
+                pushUndoState();
+                isDrawing = true;
+                applyToolAt(cell.x, cell.y);
+            };
+
+            const handleMove = (e) => {
+                if (!isDrawing) return;
+                e.preventDefault();
+                const cell = getCellFromEvent(e);
+                if (!cell) return;
+                applyToolAt(cell.x, cell.y);
+            };
+
+            const handleEnd = () => {
+                isDrawing = false;
+            };
+
+            canvas.addEventListener('mousedown', handleStart);
+            canvas.addEventListener('mousemove', handleMove);
+            window.addEventListener('mouseup', handleEnd);
+
+            canvas.addEventListener('touchstart', handleStart, { passive: false });
+            canvas.addEventListener('touchmove', handleMove, { passive: false });
+            window.addEventListener('touchend', handleEnd);
+        }
+
+        function pushUndoState() {
+            undoStack.push(pixelData.map(row => [...row]));
+            if (undoStack.length > MAX_HISTORY) undoStack.shift();
+            redoStack = [];
+            updateHistoryButtons();
+        }
+
+        function undo() {
+            if (undoStack.length === 0) return;
+            redoStack.push(pixelData.map(row => [...row]));
+            pixelData = undoStack.pop();
+            saveDraftCanvas();
+            updateHistoryButtons();
+            renderDrawCanvas();
+        }
+
+        function redo() {
+            if (redoStack.length === 0) return;
+            undoStack.push(pixelData.map(row => [...row]));
+            pixelData = redoStack.pop();
+            saveDraftCanvas();
+            updateHistoryButtons();
+            renderDrawCanvas();
+        }
+
+        function updateHistoryButtons() {
+            document.getElementById('btn-undo').disabled = (undoStack.length === 0);
+            document.getElementById('btn-redo').disabled = (redoStack.length === 0);
+        }
+
+        function toggleGrid() {
+            showGridLines = !showGridLines;
+            const btn = document.getElementById('btn-grid');
+            btn.innerHTML = `<i class="fas fa-border-all"></i><span>マス目: ${showGridLines ? 'ON' : 'OFF'}</span>`;
+            renderDrawCanvas();
+        }
+
+        function selectTool(tool) {
+            currentTool = tool;
+            ['pen', 'eraser', 'fill', 'eyedropper'].forEach(t => {
+                const el = document.getElementById('tool-' + t);
+                if (el) el.classList.toggle('tool-active', t === tool);
+            });
+        }
+
+        function applyToolAt(x, y) {
+            if (currentTool === 'pen') {
+                if (pixelData[y][x] !== currentColor) {
+                    pixelData[y][x] = currentColor;
+                    addColorToPalette(currentColor);
+                    saveDraftCanvas();
+                    renderDrawCanvas();
+                }
+            } else if (currentTool === 'eraser') {
+                if (pixelData[y][x] !== null) {
+                    pixelData[y][x] = null;
+                    saveDraftCanvas();
+                    renderDrawCanvas();
+                }
+            } else if (currentTool === 'fill') {
+                const targetColor = pixelData[y][x];
+                if (targetColor === currentColor) return;
+                floodFill(x, y, targetColor, currentColor);
+                addColorToPalette(currentColor);
+                saveDraftCanvas();
+                renderDrawCanvas();
+                isDrawing = false;
+            }
+        }
+
+        function floodFill(startX, startY, targetColor, replacementColor) {
+            const stack = [[startX, startY]];
+            const visited = new Set();
+            while (stack.length > 0) {
+                const [cx, cy] = stack.pop();
+                const key = cx + ',' + cy;
+                if (visited.has(key)) continue;
+                if (cx < 0 || cx >= GRID_SIZE || cy < 0 || cy >= GRID_SIZE) continue;
+                if (pixelData[cy][cx] !== targetColor) continue;
+
+                visited.add(key);
+                pixelData[cy][cx] = replacementColor;
+
+                stack.push([cx + 1, cy]);
+                stack.push([cx - 1, cy]);
+                stack.push([cx, cy + 1]);
+                stack.push([cx, cy - 1]);
+            }
+        }
+
+        // カラーピッカー＆パレット管理
+        function previewColor(hex) {
+            currentColor = hex.toLowerCase();
+            document.getElementById('current-color-code').textContent = currentColor.toUpperCase();
+            if (currentTool === 'eraser' || currentTool === 'eyedropper') {
+                selectTool('pen');
+            }
+        }
+
+        function pickNewColor(hex) {
+            selectColor(hex);
+            addColorToPalette(hex);
+        }
+
+        function selectColor(hex) {
+            currentColor = hex.toLowerCase();
+            document.getElementById('color-picker').value = currentColor;
+            document.getElementById('current-color-code').textContent = currentColor.toUpperCase();
+            if (currentTool === 'eraser' || currentTool === 'eyedropper') {
+                selectTool('pen');
+            }
+            renderPalette();
+        }
+
+        function addColorToPalette(hex) {
+            const normalized = hex.toLowerCase();
+            if (!usedColors.includes(normalized)) {
+                usedColors.unshift(normalized);
+                if (usedColors.length > 35) usedColors.pop();
+                savePaletteToStorage();
+                renderPalette();
+            }
+        }
+
+        function renderPalette() {
+            const container = document.getElementById('palette-container');
+            container.innerHTML = '';
+            if (usedColors.length === 0) {
+                container.innerHTML = '<p class="col-span-full text-center text-xs text-gray-400 py-4">まだ色がありません。いろをえらんで塗るとここに残ります！</p>';
+                return;
+            }
+            usedColors.forEach(color => {
+                const btn = document.createElement('button');
+                const isSelected = (color === currentColor);
+                btn.className = `w-full aspect-square rounded-lg border-2 transition-transform ${isSelected ? 'border-gray-900 scale-110 ring-2 ring-amber-400' : 'border-gray-400 hover:scale-105'}`;
+                btn.style.backgroundColor = color;
+                btn.title = color;
+                btn.onclick = () => selectColor(color);
+                container.appendChild(btn);
+            });
+        }
+
+        function confirmResetPalette() {
+            showConfirmModal('つかった色のパレットをリセットしますか？', () => {
+                usedColors = [];
+                savePaletteToStorage();
+                renderPalette();
+                showToast('色をリセットしました');
+            });
+        }
+
+        function confirmClearCanvas() {
+            showConfirmModal('いま描いている絵をぜんぶ消しますか？', () => {
+                pushUndoState();
+                pixelData = createEmptyGrid();
+                saveDraftCanvas();
+                renderDrawCanvas();
+                showToast('キャンバスをクリアしました');
+            });
+        }
+
+        // ==========================================
+        // 4. ドット絵の保存・コレクション管理
+        // ==========================================
+        function getDotmonCollection() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_DOTMON);
+                return raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveDotmonCollection(list) {
+            try {
+                localStorage.setItem(STORAGE_KEY_DOTMON, JSON.stringify(list));
+            } catch (e) {
+                showToast('ほぞん容量がいっぱいです');
+            }
+        }
+
+        function pixelsToDataURL(pixels, scale = 10, withWhiteBg = false) {
+            const off = document.createElement('canvas');
+            off.width = GRID_SIZE * scale;
+            off.height = GRID_SIZE * scale;
+            const ctx = off.getContext('2d');
+            if (withWhiteBg) {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, off.width, off.height);
+            }
+            for (let y = 0; y < GRID_SIZE; y++) {
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    if (pixels[y][x]) {
+                        ctx.fillStyle = pixels[y][x];
+                        ctx.fillRect(x * scale, y * scale, scale, scale);
+                    }
+                }
+            }
+            return withWhiteBg ? off.toDataURL('image/jpeg', 0.95) : off.toDataURL('image/png');
+        }
+
+        function saveAndReturnTop() {
+            if (isPracticeMode) {
+                showPracticeMenu();
+                return;
+            }
+            if (hasAnyPixel(pixelData)) {
+                const list = getDotmonCollection();
+                const dataUrl = pixelsToDataURL(pixelData, 10, false);
+                if (currentEditingId) {
+                    const idx = list.findIndex(item => item.id === currentEditingId);
+                    if (idx !== -1) {
+                        list[idx].pixels = pixelData.map(r => [...r]);
+                        list[idx].image = dataUrl;
+                        list[idx].updatedAt = Date.now();
+                    }
+                } else {
+                    list.unshift({
+                        id: 'dotmon_' + Date.now(),
+                        pixels: pixelData.map(r => [...r]),
+                        image: dataUrl,
+                        createdAt: Date.now()
+                    });
+                }
+                saveDotmonCollection(list);
+                clearDraftCanvas();
+                showToast('コレクションにほぞんしました！');
+            } else {
+                clearDraftCanvas();
+            }
+            showTop();
+        }
+
+        function downloadJPG() {
+            const exportScale = GRID_SIZE === 5 ? 64 : (GRID_SIZE === 16 ? 32 : 16);
+            const jpgUrl = pixelsToDataURL(pixelData, exportScale, true);
+            const a = document.createElement('a');
+            a.href = jpgUrl;
+            a.download = isPracticeMode ? `dot_practice_${GRID_SIZE}x${GRID_SIZE}_${Date.now()}.jpg` : `dotmon_${Date.now()}.jpg`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            showToast('JPGでダウンロードしました！');
+        }
+
+        function toggleCollectionDeleteMode() {
+            isCollectionDeleteMode = !isCollectionDeleteMode;
+            updateCollectionDeleteUI();
+            renderCollectionGrid();
+        }
+
+        function updateCollectionDeleteUI() {
+            const btn = document.getElementById('btn-delete-mode');
+            const label = document.getElementById('delete-mode-label');
+            const banner = document.getElementById('delete-banner');
+            if (isCollectionDeleteMode) {
+                btn.classList.replace('bg-rose-500', 'bg-gray-800');
+                label.textContent = 'おわる';
+                banner.classList.remove('hidden');
+            } else {
+                btn.classList.replace('bg-gray-800', 'bg-rose-500');
+                label.textContent = 'せいり';
+                banner.classList.add('hidden');
+            }
+        }
+
+        function renderCollectionGrid() {
+            const grid = document.getElementById('collection-grid');
+            const list = getDotmonCollection();
+            grid.innerHTML = '';
+
+            if (list.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full flex flex-col items-center justify-center py-12 text-center text-gray-500">
+                        <span class="text-5xl mb-3">🥚</span>
+                        <p class="font-bold text-lg mb-2">まだドトモンがいません</p>
+                        <p class="text-sm mb-4">トップ画面の「かく」から最初のドトモンを描こう！</p>
+                        <button onclick="startNewDrawing()" class="retro-btn bg-rose-400 text-white font-bold py-2 px-6 rounded-xl">かきにいく</button>
+                    </div>
+                `;
+                return;
+            }
+
+            list.forEach(item => {
+                const card = document.createElement('div');
+                card.className = `relative bg-white border-4 ${isCollectionDeleteMode ? 'border-rose-500 animate-pulse' : 'border-gray-900 hover:-translate-y-1'} rounded-2xl p-3 shadow-[4px_4px_0px_#1a202c] transition-all cursor-pointer flex flex-col items-center`;
+                card.innerHTML = `
+                    <div class="w-full aspect-square bg-slate-100 rounded-xl border-2 border-gray-200 p-2 flex items-center justify-center mb-2">
+                        <img src="${item.image}" alt="ドトモン" class="pixel-art w-full h-full object-contain">
+                    </div>
+                    <span class="text-xs font-bold text-gray-500">${isCollectionDeleteMode ? 'タップでさくじょ' : 'タップでつづきを描く'}</span>
+                    ${isCollectionDeleteMode ? '<div class="absolute -top-2 -right-2 bg-rose-600 text-white w-7 h-7 rounded-full flex items-center justify-center border-2 border-white shadow"><i class="fas fa-trash text-xs"></i></div>' : ''}
+                `;
+                card.onclick = () => {
+                    if (isCollectionDeleteMode) {
+                        showConfirmModal('このドトモンをすてますか？', () => {
+                            const updated = getDotmonCollection().filter(d => d.id !== item.id);
+                            saveDotmonCollection(updated);
+                            renderCollectionGrid();
+                            showToast('さくじょしました');
+                        });
+                    } else {
+                        editExistingDotmon(item);
+                    }
+                };
+                grid.appendChild(card);
+            });
+        }
+
+        // ==========================================
+        // 5. 「カードをつくる」画面（ステップ4）
+        // ==========================================
+        function getSavedCards() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_CARDS);
+                return raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveSavedCards(list) {
+            try {
+                localStorage.setItem(STORAGE_KEY_CARDS, JSON.stringify(list));
+            } catch (e) {
+                showToast('カードのほぞん容量がいっぱいです');
+            }
+        }
+
+        function showCardMaker() {
+            const dotmons = getDotmonCollection();
+            if (dotmons.length === 0) {
+                showInfoModal('カードにするドトモンがまだいません！\nまずは「かく」でドトモンを描いてね。');
+                return;
+            }
+            if (!selectedMakerCharId || !dotmons.some(d => d.id === selectedMakerCharId)) {
+                selectedMakerCharId = dotmons[0].id;
+            }
+            isCardDeleteMode = false;
+            updateCardDeleteUI();
+            renderMakerCharList();
+            renderMakerColorList();
+            renderSavedCardsGrid();
+
+            hideAllScreens();
+            document.getElementById('card-maker-screen').classList.remove('hidden');
+        }
+
+        function renderMakerCharList() {
+            const container = document.getElementById('maker-char-list');
+            const dotmons = getDotmonCollection();
+            container.innerHTML = '';
+
+            dotmons.forEach(item => {
+                const isSelected = (item.id === selectedMakerCharId);
+                const btn = document.createElement('button');
+                btn.className = `aspect-square rounded-xl p-1.5 border-3 transition-all bg-white ${isSelected ? 'border-rose-500 ring-4 ring-rose-300 scale-105' : 'border-gray-300 hover:border-gray-500'}`;
+                btn.innerHTML = `<img src="${item.image}" alt="ドトモン" class="pixel-art w-full h-full object-contain">`;
+                btn.onclick = () => {
+                    selectedMakerCharId = item.id;
+                    renderMakerCharList();
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function renderMakerColorList() {
+            const container = document.getElementById('maker-color-list');
+            container.innerHTML = '';
+
+            CARD_COLORS.forEach(c => {
+                const isSelected = (c.id === selectedMakerColorId);
+                const btn = document.createElement('button');
+                btn.className = `py-2.5 px-2 rounded-xl border-3 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all ${isSelected ? 'border-gray-900 ring-4 ring-amber-300 scale-105 bg-white' : 'border-gray-300 bg-white/80 hover:bg-white'}`;
+                btn.innerHTML = `
+                    <span class="w-4 h-4 rounded-full border border-gray-900 shrink-0" style="background-color: ${c.bg};"></span>
+                    <span>${c.name}</span>
+                `;
+                btn.onclick = () => {
+                    selectedMakerColorId = c.id;
+                    renderMakerColorList();
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function toggleCardDeleteMode() {
+            isCardDeleteMode = !isCardDeleteMode;
+            updateCardDeleteUI();
+            renderSavedCardsGrid();
+        }
+
+        function updateCardDeleteUI() {
+            const btn = document.getElementById('btn-card-delete-mode');
+            const label = document.getElementById('card-delete-label');
+            const banner = document.getElementById('card-delete-banner');
+            if (isCardDeleteMode) {
+                btn.classList.replace('bg-rose-500', 'bg-gray-800');
+                label.textContent = 'おわる';
+                banner.classList.remove('hidden');
+            } else {
+                btn.classList.replace('bg-gray-800', 'bg-rose-500');
+                label.textContent = 'カードをせいり';
+                banner.classList.add('hidden');
+            }
+        }
+
+        function renderSavedCardsGrid() {
+            const grid = document.getElementById('saved-cards-grid');
+            const cards = getSavedCards();
+            grid.innerHTML = '';
+
+            if (cards.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-8 text-gray-500 bg-white/60 rounded-2xl border-2 border-dashed border-gray-300">
+                        <p class="font-bold text-sm sm:text-base">まだカードがありません。上の「カード画面へ」から作ってみよう！</p>
+                    </div>
+                `;
+                return;
+            }
+
+            cards.forEach(card => {
+                const el = document.createElement('div');
+                el.className = `relative bg-white border-3 ${isCardDeleteMode ? 'border-rose-500 animate-pulse' : 'border-gray-900 hover:-translate-y-1'} rounded-xl p-2 shadow-[3px_3px_0px_#1a202c] transition-all cursor-pointer flex flex-col items-center`;
+                el.innerHTML = `
+                    <img src="${card.thumbnail}" alt="カード" class="w-full aspect-[7/10] object-cover rounded-lg border border-gray-300 mb-1.5">
+                    <span class="text-xs font-bold text-gray-600">${isCardDeleteMode ? 'タップでさくじょ' : 'タップでへんしゅう'}</span>
+                    ${isCardDeleteMode ? '<div class="absolute -top-2 -right-2 bg-rose-600 text-white w-7 h-7 rounded-full flex items-center justify-center border-2 border-white shadow"><i class="fas fa-trash text-xs"></i></div>' : ''}
+                `;
+                el.onclick = () => {
+                    if (isCardDeleteMode) {
+                        showConfirmModal('このカードをすてますか？', () => {
+                            const updated = getSavedCards().filter(c => c.id !== card.id);
+                            saveSavedCards(updated);
+                            renderSavedCardsGrid();
+                            showToast('カードをさくじょしました');
+                        });
+                    } else {
+                        openCardEditorWithExisting(card);
+                    }
+                };
+                grid.appendChild(el);
+            });
+        }
+
+        // ==========================================
+        // 6. カード編集画面（ステップ5：フレーム描画・文字・キャラ調整・JPG）
+        // ==========================================
+        function goToCardEditor() {
+            const dotmons = getDotmonCollection();
+            const chosenDotmon = dotmons.find(d => d.id === selectedMakerCharId) || dotmons[0];
+            if (!chosenDotmon) return;
+
+            currentCardData = {
+                id: 'card_' + Date.now(),
+                colorId: selectedMakerColorId,
+                charImage: chosenDotmon.image,
+                charX: 50,     // %
+                charY: 38,     // %
+                charScale: 100,// %
+                texts: []
+            };
+
+            openCardEditor();
+        }
+
+        function openCardEditorWithExisting(card) {
+            currentCardData = JSON.parse(JSON.stringify(card));
+            openCardEditor();
+        }
+
+        function openCardEditor() {
+            selectedCardElemType = null;
+            selectedTextId = null;
+            cardZoomLevel = 1.0;
+
+            hideAllScreens();
+            document.getElementById('card-editor-screen').classList.remove('hidden');
+
+            renderEditorColorSwatches();
+            adjustCardStageBaseSize();
+            drawCardFrameOnCanvas(document.getElementById('card-frame-canvas'), currentCardData.colorId, 1);
+            updateCardCharDOM();
+            renderCardTextsDOM();
+            updateInspectorUI();
+            setCardZoom(1.0);
+        }
+
+        function renderEditorColorSwatches() {
+            const container = document.getElementById('editor-color-swatches');
+            container.innerHTML = '';
+            CARD_COLORS.forEach(c => {
+                const isSelected = (currentCardData.colorId === c.id);
+                const btn = document.createElement('button');
+                btn.className = `py-1.5 rounded-lg border-2 text-xs font-bold flex flex-col items-center justify-center ${isSelected ? 'border-gray-900 bg-amber-100 ring-2 ring-indigo-500' : 'border-gray-300 bg-white'}`;
+                btn.innerHTML = `
+                    <span class="w-4 h-4 rounded-full border border-gray-800 mb-0.5" style="background-color:${c.bg};"></span>
+                    <span class="text-[10px]">${c.name}</span>
+                `;
+                btn.onclick = () => {
+                    currentCardData.colorId = c.id;
+                    renderEditorColorSwatches();
+                    drawCardFrameOnCanvas(document.getElementById('card-frame-canvas'), c.id, 1);
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        // 見本画像（6色フレーム）の精密Canvas描画（任意の解像度スケールに対応）
+        function drawCardFrameOnCanvas(canvas, colorId, scale = 1) {
+            const ctx = canvas.getContext('2d');
+            const W = 420;
+            const H = 600;
+            const theme = CARD_COLORS.find(c => c.id === colorId) || CARD_COLORS[0];
+
+            ctx.save();
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.scale(scale, scale);
+
+            // 角丸パス補助
+            const roundRect = (x, y, w, h, r) => {
+                ctx.beginPath();
+                ctx.moveTo(x + r, y);
+                ctx.arcTo(x + w, y, x + w, y + h, r);
+                ctx.arcTo(x + w, y + h, x, y + h, r);
+                ctx.arcTo(x, y + h, x, y, r);
+                ctx.arcTo(x, y, x + w, y, r);
+                ctx.closePath();
+            };
+
+            // 1. 外枠メタリックグラデーション
+            const outerGrad = ctx.createLinearGradient(0, 0, W, H);
+            outerGrad.addColorStop(0, theme.outer1);
+            outerGrad.addColorStop(0.5, theme.outer2);
+            outerGrad.addColorStop(1, theme.outer1);
+            roundRect(0, 0, W, H, 22);
+            ctx.fillStyle = outerGrad;
+            ctx.fill();
+
+            // 2. カード本体ベースカラー
+            roundRect(10, 10, W - 20, H - 20, 16);
+            ctx.fillStyle = theme.bg;
+            ctx.fill();
+
+            // 3. 右上・左下の斜めアクセントライン（クリップ領域内）
+            ctx.save();
+            roundRect(10, 10, W - 20, H - 20, 16);
+            ctx.clip();
+
+            // 右上斜めライン
+            ctx.strokeStyle = theme.stripe1;
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(W - 95, 5);
+            ctx.lineTo(W + 5, 115);
+            ctx.stroke();
+
+            ctx.strokeStyle = theme.stripe2;
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(W - 83, 5);
+            ctx.lineTo(W + 5, 103);
+            ctx.stroke();
+
+            // 左下斜めライン
+            ctx.strokeStyle = theme.stripe1;
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(5, H - 155);
+            ctx.lineTo(115, H - 5);
+            ctx.stroke();
+
+            ctx.strokeStyle = theme.stripe2;
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(5, H - 143);
+            ctx.lineTo(103, H - 5);
+            ctx.stroke();
+            ctx.restore();
+
+            // 4. 左上「No.」台形ラベル
+            ctx.fillStyle = theme.tagBg;
+            ctx.beginPath();
+            ctx.moveTo(10, 10);
+            ctx.lineTo(102, 10);
+            ctx.lineTo(92, 34);
+            ctx.lineTo(10, 34);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#1a202c';
+            ctx.font = 'bold 15px "DotGothic16", sans-serif';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('No.', 20, 22);
+
+            // 5. 右上の丸いパレットエンブレム
+            const badgeX = W - 43;
+            const badgeY = 39;
+            const badgeR = 26;
+            const badgeGrad = ctx.createLinearGradient(badgeX - badgeR, badgeY - badgeR, badgeX + badgeR, badgeY + badgeR);
+            badgeGrad.addColorStop(0, theme.badgeGrad1);
+            badgeGrad.addColorStop(1, theme.badgeGrad2);
+
+            ctx.beginPath();
+            ctx.arc(badgeX, badgeY, badgeR, 0, Math.PI * 2);
+            ctx.fillStyle = badgeGrad;
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = theme.outer1;
+            ctx.stroke();
+
+            // パレットアイコンのドット絵風描画
+            const px = badgeX - 16;
+            const py = badgeY - 12;
+            ctx.fillStyle = '#6d4c41';
+            ctx.fillRect(px + 4, py, 24, 4);
+            ctx.fillRect(px, py + 4, 32, 14);
+            ctx.fillRect(px + 4, py + 18, 12, 6);
+            // パレット上の4色絵の具
+            ctx.fillStyle = '#ef4444'; ctx.fillRect(px + 4, py + 7, 4, 7);
+            ctx.fillStyle = '#2563eb'; ctx.fillRect(px + 11, py + 6, 4, 5);
+            ctx.fillStyle = '#facc15'; ctx.fillRect(px + 18, py + 6, 4, 5);
+            ctx.fillStyle = '#22c55e'; ctx.fillRect(px + 25, py + 7, 4, 7);
+
+            // 6. 中央の大きなイラスト枠（メタリック縁＋白背景）
+            const imgBoxX = 33;
+            const imgBoxY = 72;
+            const imgBoxW = W - 66; // 354
+            const imgBoxH = 342;
+            const innerGrad = ctx.createLinearGradient(imgBoxX, imgBoxY, imgBoxX + imgBoxW, imgBoxY + imgBoxH);
+            innerGrad.addColorStop(0, theme.inner1);
+            innerGrad.addColorStop(0.5, theme.inner2);
+            innerGrad.addColorStop(1, theme.inner1);
+
+            roundRect(imgBoxX, imgBoxY, imgBoxW, imgBoxH, 12);
+            ctx.fillStyle = innerGrad;
+            ctx.fill();
+
+            roundRect(imgBoxX + 4, imgBoxY + 4, imgBoxW - 8, imgBoxH - 8, 9);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+
+            // 7. ステータスバー（「せいかく：　高さ：　m 重さ：　kg」）
+            const statY = 425;
+            const statH = 24;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(imgBoxX + 2, statY, imgBoxW - 4, statH);
+
+            ctx.fillStyle = '#1a202c';
+            ctx.font = 'bold 13px "DotGothic16", sans-serif';
+            ctx.textBaseline = 'middle';
+            const textMidY = statY + statH / 2 + 1;
+            ctx.fillText('せいかく：', imgBoxX + 8, textMidY);
+            ctx.fillText('高さ：', imgBoxX + 158, textMidY);
+            ctx.fillText('m 重さ：', imgBoxX + 236, textMidY);
+            ctx.fillText('kg', imgBoxX + 332, textMidY);
+
+            // 8. 下部の説明文フレーム
+            const descY = 458;
+            const descH = 122;
+            roundRect(imgBoxX, descY, imgBoxW, descH, 12);
+            ctx.fillStyle = innerGrad;
+            ctx.fill();
+
+            roundRect(imgBoxX + 4, descY + 4, imgBoxW - 8, descH - 8, 9);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        // カード表示ステージのサイズとズーム調整
+        function adjustCardStageBaseSize() {
+            const scrollArea = document.getElementById('card-preview-scroll');
+            if (!scrollArea) return;
+            const availH = scrollArea.clientHeight - 36;
+            const availW = scrollArea.clientWidth - 36;
+            const baseH = Math.max(380, Math.min(540, availH, availW * (10 / 7)));
+            const baseW = Math.round(baseH * 0.7);
+
+            const stage = document.getElementById('card-stage');
+            stage.dataset.baseW = baseW;
+            stage.dataset.baseH = baseH;
+            applyStageZoomDimensions();
+        }
+
+        function setCardZoom(zoom) {
+            cardZoomLevel = zoom;
+            document.getElementById('zoom-btn-1').className = zoom === 1.0 ? 'px-2.5 py-0.5 rounded text-xs font-bold bg-indigo-600 text-white' : 'px-2.5 py-0.5 rounded text-xs font-bold bg-white text-gray-800 border border-gray-400';
+            document.getElementById('zoom-btn-13').className = zoom === 1.3 ? 'px-2.5 py-0.5 rounded text-xs font-bold bg-indigo-600 text-white' : 'px-2.5 py-0.5 rounded text-xs font-bold bg-white text-gray-800 border border-gray-400';
+            document.getElementById('zoom-btn-16').className = zoom === 1.6 ? 'px-2.5 py-0.5 rounded text-xs font-bold bg-indigo-600 text-white' : 'px-2.5 py-0.5 rounded text-xs font-bold bg-white text-gray-800 border border-gray-400';
+            applyStageZoomDimensions();
+        }
+
+        function applyStageZoomDimensions() {
+            const stage = document.getElementById('card-stage');
+            const baseW = parseFloat(stage.dataset.baseW || '350');
+            const baseH = parseFloat(stage.dataset.baseH || '500');
+            stage.style.width = Math.round(baseW * cardZoomLevel) + 'px';
+            stage.style.height = Math.round(baseH * cardZoomLevel) + 'px';
+            updateCardCharDOM();
+            renderCardTextsDOM();
+        }
+
+        // キャラクターの配置・ドラッグ・サイズ調整
+        function updateCardCharDOM() {
+            if (!currentCardData) return;
+            const img = document.getElementById('card-char-img');
+            const stage = document.getElementById('card-stage');
+            const stageW = stage.clientWidth || 350;
+
+            img.src = currentCardData.charImage;
+            img.style.left = currentCardData.charX + '%';
+            img.style.top = currentCardData.charY + '%';
+
+            const baseSize = stageW * 0.48 * (currentCardData.charScale / 100);
+            img.style.width = baseSize + 'px';
+            img.style.height = baseSize + 'px';
+
+            if (selectedCardElemType === 'char') {
+                img.classList.add('ring-4', 'ring-indigo-500', 'rounded-lg');
+            } else {
+                img.classList.remove('ring-4', 'ring-indigo-500', 'rounded-lg');
+            }
+        }
+
+        function selectCardCharacter() {
+            selectedCardElemType = 'char';
+            selectedTextId = null;
+            updateCardCharDOM();
+            renderCardTextsDOM();
+            updateInspectorUI();
+        }
+
+        function updateCharScale(val) {
+            if (!currentCardData) return;
+            currentCardData.charScale = parseInt(val, 10);
+            document.getElementById('char-scale-val').textContent = val + '%';
+            updateCardCharDOM();
+        }
+
+        function resetCharTransform() {
+            if (!currentCardData) return;
+            currentCardData.charX = 50;
+            currentCardData.charY = 38;
+            currentCardData.charScale = 100;
+            document.getElementById('char-scale-slider').value = 100;
+            document.getElementById('char-scale-val').textContent = '100%';
+            updateCardCharDOM();
+        }
+
+        // 文字の追加・選択・移動・幅調整・削除
+        function addCardText() {
+            if (!currentCardData) return;
+            const presets = [
+                { text: 'ドトモンのなまえ', x: 26, y: 7.5, size: 20, width: 55 },
+                { text: '001', x: 13.5, y: 2.2, size: 13, width: 15 },
+                { text: 'げんき', x: 24, y: 71.2, size: 12, width: 20 },
+                { text: '1.2', x: 52, y: 71.2, size: 12, width: 12 },
+                { text: '15.0', x: 75, y: 71.2, size: 12, width: 14 },
+                { text: 'ここにドトモンのせつめいをかこう！', x: 11, y: 78, size: 14, width: 78 }
+            ];
+            const idx = currentCardData.texts.length;
+            const p = presets[idx] || { text: 'テキスト', x: 20, y: 45, size: 16, width: 60 };
+
+            const newText = {
+                id: 'txt_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                text: p.text,
+                x: p.x,
+                y: p.y,
+                size: p.size,   // 420x600基準のフォントサイズ(px)
+                width: p.width, // カード幅に対する%
+                color: '#1a202c'
+            };
+
+            currentCardData.texts.push(newText);
+            selectedCardElemType = 'text';
+            selectedTextId = newText.id;
+
+            updateCardCharDOM();
+            renderCardTextsDOM();
+            updateInspectorUI();
+        }
+
+        function renderCardTextsDOM() {
+            if (!currentCardData) return;
+            const layer = document.getElementById('card-text-layer');
+            const stage = document.getElementById('card-stage');
+            const stageW = stage.clientWidth || 350;
+            const scaleRatio = stageW / 420;
+
+            layer.innerHTML = '';
+
+            currentCardData.texts.forEach(item => {
+                const isSelected = (selectedCardElemType === 'text' && selectedTextId === item.id);
+                const box = document.createElement('div');
+                box.className = `pointer-events-auto absolute cursor-move leading-snug font-bold break-words whitespace-pre-wrap ${isSelected ? 'ring-2 ring-sky-500 bg-sky-200/30 rounded' : ''}`;
+                box.style.left = item.x + '%';
+                box.style.top = item.y + '%';
+                box.style.width = (item.width || 60) + '%';
+                box.style.fontSize = Math.max(8, Math.round(item.size * scaleRatio)) + 'px';
+                box.style.color = item.color;
+                box.style.padding = '2px 4px';
+                box.textContent = item.text || '（からっぽ）';
+
+                // 選択時の右端幅調整ハンドル＆右上削除✕ボタン
+                if (isSelected) {
+                    const delBtn = document.createElement('button');
+                    delBtn.className = 'absolute -top-3 -right-3 w-6 h-6 rounded-full bg-rose-600 text-white text-xs flex items-center justify-center shadow border border-white z-20';
+                    delBtn.innerHTML = '<i class="fas fa-times"></i>';
+                    delBtn.onmousedown = delBtn.ontouchstart = (e) => {
+                        e.stopPropagation();
+                        deleteSelectedText();
+                    };
+                    box.appendChild(delBtn);
+
+                    // 幅サイズ変更専用ハンドル（右端）
+                    const resizeHandle = document.createElement('div');
+                    resizeHandle.className = 'absolute top-1/2 -right-2.5 -translate-y-1/2 w-4 h-7 bg-sky-500 border-2 border-white rounded cursor-ew-resize shadow z-20';
+                    resizeHandle.title = '左右にドラッグして枠のはばを変更';
+                    attachWidthResizeDrag(resizeHandle, item);
+                    box.appendChild(resizeHandle);
+                }
+
+                // 枠全体の移動ドラッグ
+                attachElementMoveDrag(box, item, 'text');
+                layer.appendChild(box);
+            });
+        }
+
+        function attachWidthResizeDrag(handleEl, textItem) {
+            const onStart = (e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                const stage = document.getElementById('card-stage');
+                const stageRect = stage.getBoundingClientRect();
+                const startX = e.touches ? e.touches[0].clientX : e.clientX;
+                const startWidthPct = textItem.width || 60;
+
+                const onMove = (me) => {
+                    me.preventDefault();
+                    const curX = me.touches ? me.touches[0].clientX : me.clientX;
+                    const deltaPct = ((curX - startX) / stageRect.width) * 100;
+                    const nextW = Math.min(94, Math.max(12, Math.round(startWidthPct + deltaPct)));
+                    textItem.width = nextW;
+                    document.getElementById('text-width-slider').value = nextW;
+                    document.getElementById('text-width-val').textContent = nextW + '%';
+                    renderCardTextsDOM();
+                };
+
+                const onEnd = () => {
+                    window.removeEventListener('mousemove', onMove);
+                    window.removeEventListener('mouseup', onEnd);
+                    window.removeEventListener('touchmove', onMove);
+                    window.removeEventListener('touchend', onEnd);
+                };
+
+                window.addEventListener('mousemove', onMove);
+                window.addEventListener('mouseup', onEnd);
+                window.addEventListener('touchmove', onMove, { passive: false });
+                window.addEventListener('touchend', onEnd);
+            };
+
+            handleEl.addEventListener('mousedown', onStart);
+            handleEl.addEventListener('touchstart', onStart, { passive: false });
+        }
+
+        function attachElementMoveDrag(domEl, targetObj, type) {
+            const onStart = (e) => {
+                e.stopPropagation();
+                if (type === 'text') {
+                    selectedCardElemType = 'text';
+                    selectedTextId = targetObj.id;
+                    updateCardCharDOM();
+                    renderCardTextsDOM();
+                    updateInspectorUI();
+                } else if (type === 'char') {
+                    selectCardCharacter();
+                }
+
+                const stage = document.getElementById('card-stage');
+                const stageRect = stage.getBoundingClientRect();
+                const startClientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const startClientY = e.touches ? e.touches[0].clientY : e.clientY;
+                const origX = type === 'char' ? currentCardData.charX : targetObj.x;
+                const origY = type === 'char' ? currentCardData.charY : targetObj.y;
+
+                const onMove = (me) => {
+                    me.preventDefault();
+                    const curClientX = me.touches ? me.touches[0].clientX : me.clientX;
+                    const curClientY = me.touches ? me.touches[0].clientY : me.clientY;
+                    const dxPct = ((curClientX - startClientX) / stageRect.width) * 100;
+                    const dyPct = ((curClientY - startClientY) / stageRect.height) * 100;
+
+                    const nextX = Math.min(95, Math.max(0, origX + dxPct));
+                    const nextY = Math.min(95, Math.max(0, origY + dyPct));
+
+                    if (type === 'char') {
+                        currentCardData.charX = nextX;
+                        currentCardData.charY = nextY;
+                        updateCardCharDOM();
+                    } else {
+                        targetObj.x = nextX;
+                        targetObj.y = nextY;
+                        renderCardTextsDOM();
+                    }
+                };
+
+                const onEnd = () => {
+                    window.removeEventListener('mousemove', onMove);
+                    window.removeEventListener('mouseup', onEnd);
+                    window.removeEventListener('touchmove', onMove);
+                    window.removeEventListener('touchend', onEnd);
+                };
+
+                window.addEventListener('mousemove', onMove);
+                window.addEventListener('mouseup', onEnd);
+                window.addEventListener('touchmove', onMove, { passive: false });
+                window.addEventListener('touchend', onEnd);
+            };
+
+            domEl.addEventListener('mousedown', onStart);
+            domEl.addEventListener('touchstart', onStart, { passive: false });
+        }
+
+        function setupCardStageInteractions() {
+            const charImg = document.getElementById('card-char-img');
+            attachElementMoveDrag(charImg, null, 'char');
+        }
+
+        function deselectCardElement(e) {
+            if (e.target.id === 'card-stage' || e.target.id === 'card-text-layer') {
+                selectedCardElemType = null;
+                selectedTextId = null;
+                updateCardCharDOM();
+                renderCardTextsDOM();
+                updateInspectorUI();
+            }
+        }
+
+        function updateInspectorUI() {
+            const nonePanel = document.getElementById('inspector-none');
+            const charPanel = document.getElementById('inspector-char');
+            const textPanel = document.getElementById('inspector-text');
+
+            nonePanel.classList.add('hidden');
+            charPanel.classList.add('hidden');
+            textPanel.classList.add('hidden');
+
+            if (selectedCardElemType === 'char' && currentCardData) {
+                charPanel.classList.remove('hidden');
+                document.getElementById('char-scale-slider').value = currentCardData.charScale;
+                document.getElementById('char-scale-val').textContent = currentCardData.charScale + '%';
+            } else if (selectedCardElemType === 'text' && currentCardData) {
+                const item = currentCardData.texts.find(t => t.id === selectedTextId);
+                if (item) {
+                    textPanel.classList.remove('hidden');
+                    document.getElementById('card-text-input').value = item.text;
+                    document.getElementById('text-size-slider').value = item.size;
+                    document.getElementById('text-size-val').textContent = item.size + 'px';
+                    const w = item.width || 60;
+                    document.getElementById('text-width-slider').value = w;
+                    document.getElementById('text-width-val').textContent = w + '%';
+                } else {
+                    nonePanel.classList.remove('hidden');
+                }
+            } else {
+                nonePanel.classList.remove('hidden');
+            }
+        }
+
+        function updateSelectedTextContent(val) {
+            if (!currentCardData || !selectedTextId) return;
+            const item = currentCardData.texts.find(t => t.id === selectedTextId);
+            if (item) {
+                item.text = val;
+                renderCardTextsDOM();
+            }
+        }
+
+        function updateSelectedTextSize(val) {
+            if (!currentCardData || !selectedTextId) return;
+            const item = currentCardData.texts.find(t => t.id === selectedTextId);
+            if (item) {
+                item.size = parseInt(val, 10);
+                document.getElementById('text-size-val').textContent = val + 'px';
+                renderCardTextsDOM();
+            }
+        }
+
+        function updateSelectedTextWidth(val) {
+            if (!currentCardData || !selectedTextId) return;
+            const item = currentCardData.texts.find(t => t.id === selectedTextId);
+            if (item) {
+                item.width = parseInt(val, 10);
+                document.getElementById('text-width-val').textContent = val + '%';
+                renderCardTextsDOM();
+            }
+        }
+
+        function updateSelectedTextColor(hex) {
+            if (!currentCardData || !selectedTextId) return;
+            const item = currentCardData.texts.find(t => t.id === selectedTextId);
+            if (item) {
+                item.color = hex;
+                renderCardTextsDOM();
+            }
+        }
+
+        function deleteSelectedText() {
+            if (!currentCardData || !selectedTextId) return;
+            currentCardData.texts = currentCardData.texts.filter(t => t.id !== selectedTextId);
+            selectedTextId = null;
+            selectedCardElemType = null;
+            renderCardTextsDOM();
+            updateInspectorUI();
+        }
+
+        // 高解像度JPG合成（編集画面の見た目・位置・折り返しを完全再現）
+        async function composeCardToJPGDataURL(scale = 2) {
+            const baseW = 420;
+            const baseH = 600;
+            const W = baseW * scale;
+            const H = baseH * scale;
+            const canvas = document.createElement('canvas');
+            canvas.width = W;
+            canvas.height = H;
+            const ctx = canvas.getContext('2d');
+
+            // 1. 白背景（JPG透過黒化防止）
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, W, H);
+
+            // 2. フレーム描画（スケール倍率を渡して全体にフィットさせる）
+            drawCardFrameOnCanvas(canvas, currentCardData.colorId, scale);
+
+            // 3. キャラクター描画
+            await new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    ctx.imageSmoothingEnabled = false;
+                    const cx = (currentCardData.charX / 100) * W;
+                    const cy = (currentCardData.charY / 100) * H;
+                    const drawSize = W * 0.48 * (currentCardData.charScale / 100);
+                    ctx.drawImage(img, cx - drawSize / 2, cy - drawSize / 2, drawSize, drawSize);
+                    resolve();
+                };
+                img.onerror = resolve;
+                img.src = currentCardData.charImage;
+            });
+
+            // 4. テキスト描画（自動折り返し・行間をDOM表示と完全一致させる）
+            ctx.textBaseline = 'top';
+            currentCardData.texts.forEach(item => {
+                if (!item.text) return;
+                const fontSize = item.size * scale;
+                ctx.font = `bold ${fontSize}px "DotGothic16", sans-serif`;
+                ctx.fillStyle = item.color || '#1a202c';
+
+                const stage = document.getElementById('card-stage');
+                const stageW = stage ? (stage.clientWidth || 350) : 350;
+                const domToBaseRatio = baseW / stageW;
+
+                const padX = 4 * domToBaseRatio * scale;
+                const padY = 2 * domToBaseRatio * scale;
+                const startX = (item.x / 100) * W + padX;
+                let curY = (item.y / 100) * H + padY;
+                const maxWidth = Math.max(10, ((item.width || 60) / 100) * W - padX * 2);
+                const lineHeight = fontSize * 1.375;
+
+                const paragraphs = item.text.split('\n');
+                paragraphs.forEach(para => {
+                    let line = '';
+                    for (let i = 0; i < para.length; i++) {
+                        const ch = para[i];
+                        const testLine = line + ch;
+                        if (ctx.measureText(testLine).width > maxWidth && line.length > 0) {
+                            ctx.fillText(line, startX, curY);
+                            line = ch;
+                            curY += lineHeight;
+                        } else {
+                            line = testLine;
+                        }
+                    }
+                    if (line) {
+                        ctx.fillText(line, startX, curY);
+                        curY += lineHeight;
+                    }
+                });
+            });
+
+            return canvas.toDataURL('image/jpeg', 0.95);
+        }
+
+        async function downloadCardJPG() {
+            const jpgUrl = await composeCardToJPGDataURL(2);
+            const a = document.createElement('a');
+            a.href = jpgUrl;
+            a.download = `dotmon_card_${Date.now()}.jpg`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            showToast('カードをJPGで保存しました！');
+        }
+
+        async function saveCardAndReturnMaker() {
+            if (currentCardData) {
+                const thumbUrl = await composeCardToJPGDataURL(1);
+                currentCardData.thumbnail = thumbUrl;
+                currentCardData.updatedAt = Date.now();
+
+                const list = getSavedCards();
+                const idx = list.findIndex(c => c.id === currentCardData.id);
+                if (idx !== -1) {
+                    list[idx] = currentCardData;
+                } else {
+                    list.unshift(currentCardData);
+                }
+                saveSavedCards(list);
+                showToast('カードをほぞんしました！');
+            }
+            showCardMaker();
+        }
+
+        // ==========================================
+        // 7. カスタムモーダル・トースト通知
+        // ==========================================
+        function showConfirmModal(message, onConfirm) {
+            const modal = document.getElementById('custom-modal');
+            document.getElementById('modal-message').textContent = message;
+            const cancelBtn = document.getElementById('modal-cancel-btn');
+            const okBtn = document.getElementById('modal-ok-btn');
+
+            cancelBtn.classList.remove('hidden');
+            okBtn.textContent = 'はい';
+            okBtn.onclick = () => {
+                closeModal();
+                if (onConfirm) onConfirm();
+            };
+            modal.classList.remove('hidden');
+        }
+
+        function showInfoModal(message) {
+            const modal = document.getElementById('custom-modal');
+            document.getElementById('modal-message').textContent = message;
+            const cancelBtn = document.getElementById('modal-cancel-btn');
+            const okBtn = document.getElementById('modal-ok-btn');
+
+            cancelBtn.classList.add('hidden');
+            okBtn.textContent = 'OK';
+            okBtn.onclick = () => closeModal();
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('custom-modal').classList.add('hidden');
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2200);
+        }
+
+        // グローバルスコープへの明示的登録
+        window.showPracticeMenu = showPracticeMenu;
+        window.startPracticeDrawing = startPracticeDrawing;
+        window.showTop = showTop;
+        window.startNewDrawing = startNewDrawing;
+        window.showCollection = showCollection;
+        window.saveAndReturnTop = saveAndReturnTop;
+        window.downloadJPG = downloadJPG;
+        window.undo = undo;
+        window.redo = redo;
+        window.toggleGrid = toggleGrid;
+        window.selectTool = selectTool;
+        window.pickNewColor = pickNewColor;
+        window.previewColor = previewColor;
+        window.confirmClearCanvas = confirmClearCanvas;
+        window.confirmResetPalette = confirmResetPalette;
+        window.toggleCollectionDeleteMode = toggleCollectionDeleteMode;
+        window.showCardMaker = showCardMaker;
+        window.goToCardEditor = goToCardEditor;
+        window.toggleCardDeleteMode = toggleCardDeleteMode;
+        window.saveCardAndReturnMaker = saveCardAndReturnMaker;
+        window.downloadCardJPG = downloadCardJPG;
+        window.addCardText = addCardText;
+        window.selectCardCharacter = selectCardCharacter;
+        window.resetCharTransform = resetCharTransform;
+        window.updateCharScale = updateCharScale;
+        window.updateSelectedTextContent = updateSelectedTextContent;
+        window.updateSelectedTextSize = updateSelectedTextSize;
+        window.updateSelectedTextWidth = updateSelectedTextWidth;
+        window.updateSelectedTextColor = updateSelectedTextColor;
+        window.deleteSelectedText = deleteSelectedText;
+        window.setCardZoom = setCardZoom;
+        window.deselectCardElement = deselectCardElement;
+        window.closeModal = closeModal;
+    </script>
+</body>
+</html>
